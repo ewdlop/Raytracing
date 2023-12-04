@@ -1,5 +1,4 @@
-﻿using System;
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Reflection;
 using Evergine.Common.Audio;
 using Evergine.Common.Graphics;
@@ -16,7 +15,7 @@ namespace Common
         protected Surface surface;
 
         protected FrameBuffer frameBuffer;
-        protected GraphicsContext graphicsContext;
+        protected GraphicsContext? graphicsContext;
         protected SwapChain swapChain;
 
         protected AudioDevice audioDevice;
@@ -60,32 +59,20 @@ namespace Common
             this.windowSystem = GetInstance<WindowsSystem>("Evergine.SDL", "SDLWindowsSystem");
         }
 
+        //private record DirectX11(object? graphicsContext) : IGraphicsContext;
+
         public GraphicsContext CreateGraphicsContext(SwapChainDescription? swapChainDescriptor = null, GraphicsBackend? prefferedBackend = null)
         {
             string graphicsContextTypeName = string.Empty;
-            switch (prefferedBackend)
+            this.graphicsContext = prefferedBackend switch
             {
-                case GraphicsBackend.DirectX11:
-                    this.graphicsContext = this.GetInstance<GraphicsContext>("Evergine.DirectX11", "DX11GraphicsContext");
-                    break;
-                case GraphicsBackend.DirectX12:
-                    this.graphicsContext = this.GetInstance<GraphicsContext>("Evergine.DirectX12", "DX12GraphicsContext");
-                    break;
-                case GraphicsBackend.OpenGL:
-                case GraphicsBackend.OpenGLES:
-                case GraphicsBackend.WebGL2:
-                    this.graphicsContext = this.GetInstance<GraphicsContext>("Evergine.OpenGL", "GLGraphicsContext");
-                    break;
-                case GraphicsBackend.Vulkan:
-                    this.graphicsContext = this.GetInstance<GraphicsContext>("Evergine.Vulkan", "VKGraphicsContext");
-                    break;
-                case GraphicsBackend.Metal:
-                    this.graphicsContext = this.GetInstance<GraphicsContext>("Evergine.Metal", "MTLGraphicsContext");
-                    break;
-                default:
-                    throw new InvalidOperationException("Invalid render backend");
-            }
-
+                GraphicsBackend.DirectX11 => GetInstance<GraphicsContext>("Evergine.DirectX11", "DX11GraphicsContext"),
+                GraphicsBackend.DirectX12 => GetInstance<GraphicsContext>("Evergine.DirectX12", "DX12GraphicsContext"),
+                GraphicsBackend.OpenGL or GraphicsBackend.OpenGLES or GraphicsBackend.WebGL2 => GetInstance<GraphicsContext>("Evergine.OpenGL", "GLGraphicsContext"),
+                GraphicsBackend.Vulkan => GetInstance<GraphicsContext>("Evergine.Vulkan", "VKGraphicsContext"),
+                GraphicsBackend.Metal => GetInstance<GraphicsContext>("Evergine.Metal", "MTLGraphicsContext"),
+                _ => throw new InvalidOperationException("Invalid render backend"),
+            };
             this.graphicsContext.DefaultTextureUploaderSize = 128 * 1024 * 1024;
             this.graphicsContext.DefaultBufferUploaderSize = 64 * 1024 * 1024;
 #if DEBUG
@@ -101,33 +88,31 @@ namespace Common
             }
 
             return this.graphicsContext;
-        }
+    }
 
-        protected bool TryGetInstance<T>(string assemblyName, string typeName, out T instance, params object[] arguments)
+    protected (bool found, T? instance) TryGetInstance<T>(string assemblyName, string typeName, params object[] arguments) where T : class
         {
             try
             {
-                instance = this.GetInstance<T>(assemblyName, typeName, arguments);
-                return true;
+                return (true, GetInstance<T>(assemblyName, typeName, arguments));
             }
             catch
             {
-                instance = default;
-                return false;
+                return (false, default);
             }
         }
 
-        protected T GetInstance<T>(string assemblyName, string typeName, params object[] arguments)
+        protected T? GetInstance<T>(string assemblyName, string typeName, params object[] arguments) where T: class
         {
             var assembly = Assembly.Load(assemblyName);
             typeName = $"{assemblyName}.{typeName}";
             if (arguments?.Length > 0)
             {
-                return (T)Activator.CreateInstance(assembly.GetType(typeName), arguments);
+                return Activator.CreateInstance(assembly.GetType(typeName) ?? throw new DllNotFoundException(), arguments) as T;
             }
             else
             {
-                return (T)Activator.CreateInstance(assembly.GetType(typeName));
+                return Activator.CreateInstance(assembly.GetType(typeName) ?? throw new DllNotFoundException()) as T;
             }
         }
 
