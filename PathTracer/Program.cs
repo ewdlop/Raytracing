@@ -9,11 +9,11 @@ namespace PathTracer
         /// The main entry point for the application.
         /// </summary>
         [STAThread]
-        static void Main(string[] args = null)
+        static void Main(string[]? args = null)
         {
             uint width = 1280;
             uint height = 720;
-            using (var test = new PathTracerTest())
+            using (var  test = new PathTracerTest())
             {
                 GraphicsBackend preferredBackend = GraphicsBackend.DirectX12;
                 if (args?.Length > 1)
